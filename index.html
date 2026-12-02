@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ДА ЧИ НІ?</title>
+<style>
+:root{--bg:#050505;--panel:#151515;--muted:#aaa;--yes:#20d66b;--no:#ff3b4e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#fff;font-family:Arial, sans-serif;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px}
+h1{font-size:clamp(25px,5vw,42px);margin:0;letter-spacing:2px}
+button{border:0;border-radius:14px;padding:13px 18px;font-size:16px;font-weight:700;cursor:pointer}
+.gear{background:#242424;color:white;font-size:23px;padding:10px 14px}
+main{max-width:900px;margin:0 auto;padding:8px 18px 40px}
+.mode{color:var(--muted);text-align:center;margin:8px 0 18px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:260px}
+.side{display:flex;align-items:center;justify-content:center;border-radius:22px;font-size:clamp(38px,9vw,76px);font-weight:900;min-height:260px;letter-spacing:1px}
+.no{background:linear-gradient(145deg,#3a1016,#17080b);color:var(--no);border:2px solid #64202a}
+.yes{background:linear-gradient(145deg,#0b351e,#07170e);color:var(--yes);border:2px solid #145b31}
+.result{text-align:center;font-size:clamp(24px,5vw,42px);font-weight:800;min-height:58px;margin:22px 0 8px}
+.sub{text-align:center;color:var(--muted);min-height:26px}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}
+.primary{background:#fff;color:#080808}.secondary{background:#252525;color:#fff}
+.panel{display:none;background:var(--panel);border:1px solid #333;border-radius:18px;padding:18px;margin:18px auto;max-width:560px}
+.panel.open{display:block}.panel h2{margin:0 0 14px}.modebtn{display:block;width:100%;text-align:left;background:#242424;color:white;margin:9px 0}.modebtn small{display:block;color:#bbb;font-weight:400;margin-top:5px}
+.percent{font-size:64px;color:#fff;text-align:center;font-weight:900;margin:10px}
+.wheel{width:190px;height:190px;border-radius:50%;margin:15px auto;background:conic-gradient(var(--no) 0 50%,var(--yes) 50% 100%);display:grid;place-items:center;position:relative}
+.wheel:after{content:"";width:130px;height:130px;background:#090909;border-radius:50%;position:absolute}
+.wheel span{z-index:1;font-weight:900;font-size:18px}
+input{accent-color:#fff}
+@media(max-width:520px){.sides{min-height:190px}.side{min-height:190px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>ДА ЧИ НІ?</h1><button class="gear" id="gear" aria-label="Налаштування">⚙</button></header>
+<main>
+<div class="mode" id="modeLabel">РЕЖИМ: РАНДОМ</div>
+<section class="sides">
+<div class="side no">НІ</div><div class="side yes">ТАК</div>
+</section>
+<div class="result" id="result">ЗАДАЙ ПИТАННЯ</div>
+<div class="sub" id="sub">Натисни кнопку нижче</div>
+<div class="actions">
+<button class="primary" id="go">ОБРАТИ ВІДПОВІДЬ</button>
+<button class="secondary" id="mic">🎤 МІКРОФОН</button>
+</div>
+<div class="panel" id="settings">
+<h2>⚙ Налаштування режиму</h2>
+<button class="modebtn" data-mode="random">🎲 РАНДОМ<small>Випадково обирає «ТАК» або «НІ»</small></button>
+<button class="modebtn" data-mode="sequence">🔄 ПОСЛІДОВНІСТЬ<small>ТАК → НІ → ТАК → НІ</small></button>
+<button class="modebtn" data-mode="wheel">🎯 НЕ РАНДОМ<small>Колесо крутиться та вказує на відповідь</small></button>
+<button class="modebtn" data-mode="truth">🎤 ПРАВДА<small>Розважальний відсоток, не справжній детектор брехні</small></button>
+</div>
+<div class="panel" id="truthPanel">
+<h2>🎤 РЕЖИМ «ПРАВДА»</h2>
+<div class="percent" id="percent">—%</div>
+<div class="sub" id="truthText">Натисни «ПЕРЕВІРИТИ» та дозволь доступ до мікрофона</div>
+<div class="actions"><button class="primary" id="checkTruth">ПЕРЕВІРИТИ</button></div>
+</div>
+<div class="panel" id="wheelPanel">
+<h2 style="text-align:center">🎯 КОЛЕСО ВІДПОВІДІ</h2>
+<div class="wheel"><span>ТАК / НІ</span></div>
+<div class="actions"><button class="primary" id="spin">КРУТИТИ</button></div>
+</div>
+</main>
+<audio id="wrong" src="nepravilnyi-otvet.mp3" preload="auto"></audio>
+<audio id="right" src="pravilnyi-otvet.mp3" preload="auto"></audio>
+<script>
+const $=id=>document.getElementById(id);
+let mode='random',seq=true,busy=false;
+const names={random:'РАНДОМ',sequence:'ПОСЛІДОВНІСТЬ',wheel:'НЕ РАНДОМ',truth:'ПРАВДА'};
+function sound(answer){const a=$(answer?'right':'wrong');a.currentTime=0;a.play().catch(()=>{});}
+function show(answer){$('result').textContent=answer?'ТАК':'НІ';$('result').style.color=answer?'var(--yes)':'var(--no)';$('sub').textContent=answer?'Відповідь: ТАК':'Відповідь: НІ';sound(answer);}
+function choose(){if(mode==='sequence'){show(seq);seq=!seq;}else show(Math.random()<.5);}
+$('gear').onclick=()=>$('settings').classList.toggle('open');
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+ mode=b.dataset.mode;$('modeLabel').textContent='РЕЖИМ: '+names[mode];
+ $('settings').classList.remove('open');$('truthPanel').classList.toggle('open',mode==='truth');
+ $('wheelPanel').classList.toggle('open',mode==='wheel');
+ $('go').style.display=mode==='truth'||mode==='wheel'?'none':'inline-block';
+ $('mic').style.display=mode==='truth'?'inline-block':'none';
+ $('result').textContent='ЗАДАЙ ПИТАННЯ';$('result').style.color='white';$('sub').textContent='Режим змінено';
+});
+$('go').onclick=choose;
+$('mic').onclick=()=>$('truthPanel').classList.toggle('open');
+$('spin').onclick=()=>{if(busy)return;busy=true;const wheel=document.querySelector('.wheel');wheel.animate([{transform:'rotate(0)'},{transform:`rotate(${1440+Math.random()*720}deg)`}],{duration:2400,easing:'cubic-bezier(.12,.75,.2,1)'}).onfinish=()=>{show(Math.random()<.5);busy=false;};};
+$('checkTruth').onclick=async()=>{
+ $('truthText').textContent='Перевіряємо мікрофон…';
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());}
+ catch(e){$('truthText').textContent='Немає доступу до мікрофона. Дозволь його в налаштуваннях браузера.';return;}
+ const p=1+Math.floor(Math.random()*100);$('percent').textContent=p+'%';
+ let msg=p<=25?'ВИБАЧ НО НІІ (прости но нет)':p<=50?'Сумнівно…':p<=75?'Можливо, правда':'СХОЖЕ НА ПРАВДУ';
+ $('truthText').textContent=msg;
+ if(p>50) sound(true); else sound(false);
+};
+</script>
+</body></html>
